@@ -1,0 +1,20 @@
+# The SF CI runner add-on (ADR 0098, Accepted; #1238). Everything not listed
+# keeps the Supervisor's safe default: no Home Assistant or Supervisor API,
+# no Docker, no host network, no folders of the box mapped in.
+name: SF CI runner
+version: "0.1.0"
+slug: sf_ci_runner
+description: One GitHub Actions runner for Social Fabric's small pull-request checks. Builds only; no access to Home Assistant.
+arch:
+  - amd64
+startup: application
+boot: manual
+options:
+  registration_token: ""
+schema:
+  registration_token: password?
+backup_exclude:
+  - "*"
+supervisor_api_tcp: false
+privileged:
+  - NET_ADMIN
