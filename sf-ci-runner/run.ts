@@ -253,6 +253,52 @@ export function labelErrors(labels: readonly string[]): string[] {
   );
 }
 
+/** How much of a failed registration's output is shown. */
+export const REG_OUTPUT_LINES = 30;
+/** Of those, how many come from the start of the output. */
+export const REG_OUTPUT_HEAD = 10;
+export const REG_OUTPUT_LINE_CHARS = 400;
+
+/**
+ * A failed config.sh run's output, for the log: stdout then stderr, terminal
+ * colour codes removed, then every copy of the token replaced (before any
+ * line is cut, so no part of it survives a cut), blank lines dropped. At most
+ * REG_OUTPUT_LINES lines: the first REG_OUTPUT_HEAD and the last, with one
+ * line saying how many were left out; each at most REG_OUTPUT_LINE_CHARS long.
+ */
+export function registrationOutput(reg: Result, token: string): string[] {
+  // Colour codes come out first, so none left inside the token can put it
+  // back together after the replace (build-env, 1588#8215703083).
+  let all = `${reg.stdout}\n${reg.stderr}`
+    // deno-lint-ignore no-control-regex -- ESC starts a terminal colour code
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+    .split(token).join("[token]");
+  // Its base64 too, the form a request header carries (review-comments,
+  // 1588#8215726854). btoa throws on a character beyond Latin-1, which a
+  // pasted token could hold; then there's no base64 form to remove.
+  try {
+    all = all.split(btoa(token)).join("[token]");
+  } catch {
+    // nothing to remove
+  }
+  const lines = all
+    .split(/\r?\n/)
+    .map((l) => l.trimEnd())
+    .filter((l) => l.trim() !== "");
+  // A crash prints its message first and a long stack after it; the runner's
+  // own error comes last. So the first lines and the last are both kept.
+  const kept = lines.length <= REG_OUTPUT_LINES ? lines : [
+    ...lines.slice(0, REG_OUTPUT_HEAD),
+    `… ${lines.length - REG_OUTPUT_LINES} lines not shown …`,
+    ...lines.slice(-(REG_OUTPUT_LINES - REG_OUTPUT_HEAD)),
+  ];
+  return kept.map((l) =>
+    l.length > REG_OUTPUT_LINE_CHARS
+      ? `${l.slice(0, REG_OUTPUT_LINE_CHARS)}…`
+      : l
+  );
+}
+
 /** The registration token from the add-on's options, or undefined. */
 export function tokenFrom(optionsJson: string | undefined): string | undefined {
   if (!optionsJson) return undefined;
@@ -691,6 +737,11 @@ export async function start(
     });
     // config.sh's output can echo its arguments; never the token, which is in its environment.
     if (reg.code !== 0) {
+      // The runner's own error is the only way to tell why (1238, 2026-12-30:
+      // a run that showed only the exit code). Shown with the token removed.
+      for (const line of registrationOutput(reg, token)) {
+        box.log(`config.sh: ${line}`);
+      }
       return stop(`registration failed (code ${reg.code}). ${RETRY}`);
     }
     box.log(

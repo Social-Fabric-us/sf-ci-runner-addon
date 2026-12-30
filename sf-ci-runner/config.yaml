@@ -2,7 +2,7 @@
 # keeps the Supervisor's safe default: no Home Assistant or Supervisor API,
 # no Docker, no host network, no folders of the box mapped in.
 name: SF CI runner
-version: "0.1.0"
+version: "0.1.1"
 slug: sf_ci_runner
 description: One GitHub Actions runner for Social Fabric's small pull-request checks. Builds only; no access to Home Assistant.
 arch:
