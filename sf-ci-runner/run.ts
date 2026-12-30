@@ -445,7 +445,9 @@ async function chmodChecked(
 
 /**
  * Locks /data down as root, then reads every mode back:
- * - /data 0711: the runner reaches its two folders but can't list or read the rest;
+ * - /data 0755: the runner can list it, which its config.sh requires of every
+ *   folder above /data/runner (0711 failed on the box, build-env at 09:46Z
+ *   12-30); it reads no file there but its own, since options.json is 0600;
  * - options.json 0600: the registration token is root's alone (review-comments' B1);
  * - the runner's folder root:runner 1770 (sticky): the runner can add files there,
  *   but can't rename, replace or remove root's (antigravity's C1);
@@ -454,7 +456,7 @@ async function chmodChecked(
  */
 export async function lockDown(box: Box): Promise<string[]> {
   const fail = (e: string | undefined) => (e ? [e] : undefined);
-  let e = fail(await chmodChecked(box, DATA, "dir", 0o711));
+  let e = fail(await chmodChecked(box, DATA, "dir", 0o755));
   if (e) return e;
   if (await box.stat(OPTIONS)) {
     e = fail(await chmodChecked(box, OPTIONS, "file", 0o600));
@@ -537,9 +539,9 @@ export async function lockDown(box: Box): Promise<string[]> {
   await want(
     DATA,
     (s) =>
-      s.kind === "dir" && s.uid === 0 && s.mode === 0o711
+      s.kind === "dir" && s.uid === 0 && s.mode === 0o755
         ? undefined
-        : `${show(s)}, not a root folder 0711`,
+        : `${show(s)}, not a root folder 0755`,
   );
   if (await box.stat(OPTIONS)) {
     await want(
